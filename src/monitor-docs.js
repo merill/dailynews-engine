@@ -1341,7 +1341,12 @@ function markdownBody(source = '') {
     const closing = lines.findIndex((line, index) => index > 0 && line.trim() === '---');
     if (closing > 0) start = closing + 1;
   }
-  return lines.slice(start).map(line => line.trimEnd()).join('\n').trim();
+  // Learn's Markdown once ended the page's H1 with the site name ("# Title |
+  // Microsoft Learn") and since Dec 2026 does not; a page whose only body
+  // change is that suffix has not changed.
+  return lines.slice(start)
+    .map(line => line.trimEnd().replace(/^(#\s.*?)\s+\|\s+Microsoft Learn$/, '$1'))
+    .join('\n').trim();
 }
 
 module.exports = DocsMonitor;

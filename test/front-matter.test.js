@@ -52,6 +52,11 @@ test('markdownBody drops front matter and normalises whitespace', () => {
   assert.equal(markdownBody('---\na: 1\n---\n\n# Title  \r\nText\n'), '# Title\nText');
   assert.equal(markdownBody('# No metadata\n'), '# No metadata');
   assert.equal(markdownBody(''), '');
+  assert.equal(
+    markdownBody('---\na: 1\n---\n\n# Devices | Microsoft Learn\n\nText\n'),
+    markdownBody('---\nb: 2\n---\n\n# Devices\n\nText\n')
+  );
+  assert.equal(markdownBody('Use A | Microsoft Learn\n'), 'Use A | Microsoft Learn');
 });
 
 test('a date and taxonomy change deep in long front matter is metadata only', async () => {
