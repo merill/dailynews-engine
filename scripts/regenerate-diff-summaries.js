@@ -49,7 +49,7 @@ async function main() {
     }
 
     console.log(`🧠 Regenerating ${pending.length} of ${changes.length} diff summary/summaries for ${date}...`);
-    await monitor.generateDiffEnglishSummaries(analysis, pending);
+    await monitor.generateDiffEnglishSummaries(analysis, pending, { cap: false });
     const done = pending.filter(change => change.englishSummary?.generatedBy === 'openai').length;
     regenerated += done;
     if (done < pending.length) {
