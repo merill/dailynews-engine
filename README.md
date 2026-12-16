@@ -226,6 +226,13 @@ the dates to rerun. A rerun sends only the changes still without a model summary
 it costs nothing for work already done. The run fails only if no summary came back
 at all.
 
+A scheduled run sends at most 250 changes to the model (`OPENAI_SUMMARY_MAX_PER_RUN`).
+Above that, every change in the run keeps its fallback summary and no model call is
+made: a run that big is almost always a mirror or formatting churn, and one call per
+page at xhigh reasoning would cost dollars and overrun the job's 60-minute timeout. If
+the changes are real, summarise them on purpose with `regenerate-diffs`, which has no
+limit.
+
 A change whose page body is identical before and after its commit touched only the
 front matter (`ms.date`, authors, or the taxonomy links a Learn crawl records) and is
 not reported. The monitor compares the two revisions rather than reading the patch:

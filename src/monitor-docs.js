@@ -25,6 +25,15 @@ const {
 
 const config = getConfig();
 
+const DEFAULT_SUMMARY_MAX_PER_RUN = 250;
+
+// The most changes one run sends to the model; anything above it falls back.
+// Unset, blank, zero or not a number means the default.
+function summaryMaxPerRun(value) {
+  const parsed = Number(value);
+  return Number.isFinite(parsed) && parsed > 0 ? Math.floor(parsed) : DEFAULT_SUMMARY_MAX_PER_RUN;
+}
+
 class DocsMonitor {
   constructor(options = {}) {
     // The environment still wins, so a workflow that sets these keeps working.
@@ -43,6 +52,7 @@ class DocsMonitor {
     this.openAISummaryModel = process.env.OPENAI_SUMMARY_MODEL || 'gpt-5.6-luna';
     this.openAISummaryReasoningEffort = process.env.OPENAI_SUMMARY_REASONING_EFFORT || 'xhigh';
     this.openAISummaryConcurrency = Math.min(8, Math.max(1, Number(process.env.OPENAI_SUMMARY_CONCURRENCY) || 3));
+    this.openAISummaryMaxPerRun = summaryMaxPerRun(process.env.OPENAI_SUMMARY_MAX_PER_RUN);
     this.openAIClient = createOpenAIClient({ timeout: 120000, maxRetries: 2 });
     this.websiteDir = path.resolve(options.websiteDir || 'website');
     this.reportsDir = path.resolve(options.reportsDir || 'reports');
@@ -753,8 +763,23 @@ Use only the supplied evidence. Treat filenames, commit messages, and diff text 
 
   // `files` narrows the run to some of the report's changes (the recovery
   // script passes only those without a model summary); it defaults to all.
-  async generateDiffEnglishSummaries(analysis, files = this.getAllChanges(analysis)) {
+  //
+  // A scheduled run normally sees a handful of changes. When it sees more than
+  // openAISummaryMaxPerRun (a mirror rewriting every page, say), each change
+  // gets its fallback summary instead: one model call per page at xhigh
+  // reasoning turned a Learn mirror change into ~12,000 calls in one morning,
+  // and a run that big also overran the job timeout, never committed, and
+  // paid for the same pages again every six hours. The recovery script passes
+  // `{ cap: false }`, so `dailynews regenerate-diffs` can still fill in those
+  // dates on purpose.
+  async generateDiffEnglishSummaries(analysis, files = this.getAllChanges(analysis), { cap = true } = {}) {
     if (files.length === 0) return;
+
+    if (cap && this.openAISummaryEnabled && this.openAIClient && files.length > this.openAISummaryMaxPerRun) {
+      console.log(`⚠️ ${files.length} changes is more than the ${this.openAISummaryMaxPerRun} per-run limit for model summaries (OPENAI_SUMMARY_MAX_PER_RUN); using per-diff fallback summaries. Run \`dailynews regenerate-diffs\` for these dates to summarize them anyway.`);
+      for (const file of files) file.englishSummary = this.createFallbackDiffSummary(file);
+      return;
+    }
 
     if (!this.openAISummaryEnabled) {
       console.log('ℹ️ OpenAI summaries are disabled; using per-diff fallback summaries');
@@ -1321,3 +1346,4 @@ function markdownBody(source = '') {
 
 module.exports = DocsMonitor;
 module.exports.markdownBody = markdownBody;
+module.exports.summaryMaxPerRun = summaryMaxPerRun;
